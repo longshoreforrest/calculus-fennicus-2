@@ -400,10 +400,14 @@ function renderHome(c) {
  * content; the Calculus Fennicus page counts follow the current build (stats.pages). */
 function renderComparison(X, S) {
   if (!X) return null;
-  const v2 = S.pages || 0, v1 = X.vol1Pages || 0;
-  const calc = { both: v1 + v2, vol1: v1, vol2: v2 };
+  // Calculus Fennicus rows are book + solutions volume (the solutions part is drawn lighter);
+  // the other works are assumed to include their own solutions in their page counts.
+  const v2 = S.pages || 0, v1 = S.vol1Pages || X.vol1Pages || 0;
+  const s2 = S.ratkaisutPages || 0, s1 = S.vol1SolPages || X.vol1SolPages || 0;
+  const parts = { both: [v1 + v2, s1 + s2], vol1: [v1, s1], vol2: [v2, s2] };
+  const calc = Object.fromEntries(Object.entries(parts).map(([k, [b, r]]) => [k, b + r]));
   const pagesOf = (w) => (w.calc ? calc[w.calc] : w.pages) || 0;
-  const works = (X.works || []).map((w) => Object.assign({}, w, { n: pagesOf(w) })).sort((a, b) => b.n - a.n);
+  const works = (X.works || []).map((w) => Object.assign({}, w, { n: pagesOf(w), parts: w.calc ? parts[w.calc] : null })).sort((a, b) => b.n - a.n);
   const max = Math.max(1, ...works.map((w) => w.n));
   const L = X.legend || {};
   const mark = { F: '●', P: '◐' };
@@ -414,11 +418,14 @@ function renderComparison(X, S) {
     h('dl', { class: 'stats' }, (X.stats || []).map((s) => h('div', { class: 'stat' },
       h('dt', {}, s.calc ? fmt(calc[s.calc]) : s.n), h('dd', {}, s.label)))),
     h('h3', {}, X.pagesHeading || ''),
-    h('p', { class: 'cmp-legend' }, ['cf', 'ml', 'math'].filter((k) => L[k]).map((k) => h('span', {}, h('i', { class: 'k-' + k }), L[k]))),
+    h('p', { class: 'cmp-legend' }, ['cf', 'sol', 'ml', 'math'].filter((k) => L[k]).map((k) => h('span', {}, h('i', { class: 'k-' + k }), L[k]))),
     h('div', { class: 'cmp-bars', 'data-key': 'comparison.works', 'data-label': X.pagesHeading },
       works.map((w) => h('div', { class: 'cmp-row k-' + w.kind },
         h('span', { class: 't', title: w.t }, w.t),
-        h('span', { class: 'bar' }, h('i', { style: 'width:' + (w.n / max * 100).toFixed(1) + '%' })),
+        h('span', { class: 'bar', title: w.parts ? `${fmt(w.parts[0])} s. kirja + ${fmt(w.parts[1])} s. ${L.sol || 'ratkaisut'}` : null },
+          w.parts ? [h('i', { style: 'width:' + (w.parts[0] / max * 100).toFixed(1) + '%' }),
+                     h('i', { class: 'sol', style: 'width:' + (w.parts[1] / max * 100).toFixed(1) + '%' })]
+                  : h('i', { style: 'width:' + (w.n / max * 100).toFixed(1) + '%' })),
         h('span', { class: 'v' }, (w.approx ? 'n. ' : '') + fmt(w.n))))),
     h('p', { class: 'muted small', 'data-key': 'comparison.pagesNote' }, X.pagesNote || ''),
     X.matrix ? h('details', { class: 'cmp-more', 'data-key': 'comparison.matrix', 'data-label': X.matrixHeading },

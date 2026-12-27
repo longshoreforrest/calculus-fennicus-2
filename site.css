@@ -195,8 +195,11 @@ a.card:hover{transform:translateY(-2px)}
 .cmp-row{display:grid; grid-template-columns:minmax(0,340px) minmax(60px,1fr) 62px; gap:12px; align-items:center; padding:4px 0; font-size:14px}
 .cmp-row .t{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .cmp-row.k-cf .t{font-weight:700}
-.cmp-row .bar{display:block}
+.cmp-row .bar{display:flex}
 .cmp-row .bar i{display:block; height:12px; border-radius:4px; min-width:2px}
+.cmp-row .bar i.sol{border-radius:0 4px 4px 0; opacity:.4; margin-left:1px}
+.cmp-row .bar i:not(.sol):has(+ .sol){border-radius:4px 0 0 4px}
+.cmp i.k-sol{background:var(--accent); opacity:.4}
 .cmp-row .v{text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); white-space:nowrap}
 .cmp-more{border-top:1px solid var(--line); padding:12px 0}
 .cmp-more:last-child{border-bottom:1px solid var(--line)}
