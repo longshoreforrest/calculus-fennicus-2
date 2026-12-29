@@ -60,8 +60,8 @@ function figure(topic, i, onOpen) {
   const f = topic.figs[i];
   if (!f) return null;
   const lang = L();
-  const html = f.html.replace(/\{(\d+)\}/g, (m, k) => (f.t[k] ? f.t[k][lang] : ''));
-  const slide = A.h('div', { class: 'qa-slide' + (f.dark ? ' dark' : '') });
+  const html = Array.isArray(f.html) ? f.html[lang] : f.html.replace(/\{(\d+)\}/g, (m, k) => (f.t[k] ? f.t[k][lang] : ''));
+  const slide = A.h('div', { class: 'qa-slide' + (f.dark ? ' dark' : '') + (Array.isArray(f.html) ? ' raw' : '') });
   slide.innerHTML = html;
   const frame = A.h('div', { class: 'qa-fig', role: 'button', tabindex: '0', title: t('enlarge'), 'aria-label': t('enlarge') }, slide);
   if (ro) ro.observe(frame); else requestAnimationFrame(() => { slide.style.transform = 'scale(' + frame.clientWidth / 1920 + ')'; });

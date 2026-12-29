@@ -265,6 +265,7 @@ a.card:hover{transform:translateY(-2px)}
 .qa-slide{position:absolute; left:0; top:0; width:1920px; height:1080px; overflow:hidden; transform-origin:0 0;
   padding:128px; box-sizing:border-box; background:#F6F8FB; color:#15213B; font:18px/1.55 Inter,Arial,sans-serif}
 .qa-slide.dark{background:#15213B; color:#F6F8FB}
+.qa-slide.raw{padding:0; background:none}   /* ready-made slides (html per language) carry their own layout */
 .qa-slide *{box-sizing:border-box}
 .qa-slide h1,.qa-slide h2,.qa-slide h3{font-family:'Space Grotesk',Arial,sans-serif; margin:0; font-weight:600; letter-spacing:0}
 .qa-slide h1{font-size:104px; line-height:1.05}
