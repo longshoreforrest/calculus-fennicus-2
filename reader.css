@@ -270,3 +270,4 @@ body.toc-open #outline{flex-basis:320px; width:320px}
   html.nodl body *{display:none !important}
   html.nodl body::before{content:"Tulostus ei ole käytössä."; display:block; font:16px sans-serif; padding:40px}
 }
+body:not([data-view="reader"]) #selHint{display:none}

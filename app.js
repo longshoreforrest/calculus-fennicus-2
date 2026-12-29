@@ -51,8 +51,8 @@ async function importKey(b64) {
   if (raw.length !== 32) throw new Error('key must be 32 bytes');
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
 }
-async function fetchEnc(name, onProgress) {
-  const r = await fetch(CFG.encDir + name + V, { cache: 'default' });
+async function fetchEnc(name, onProgress, fresh) {
+  const r = await fetch(CFG.encDir + name + V, { cache: fresh ? 'no-cache' : 'default' });
   if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + name);
   const total = Number(r.headers.get('content-length')) || 0;
   if (!r.body || !onProgress || !total) return new Uint8Array(await r.arrayBuffer());
@@ -112,6 +112,7 @@ function showView(v) {
   $('gate').hidden = v !== 'gate';
   $('home').hidden = v !== 'home';
   $('reader').hidden = v !== 'reader';
+  if ($('qa')) $('qa').hidden = v !== 'qa';
   if (v !== 'home') import('./homecomments.js' + V).then((m) => m.hideHomeComments()).catch(() => {});
 }
 
@@ -265,7 +266,14 @@ async function route(opts = {}) {
     await R.open(doc, rm.parseTarget(location.hash), { fromHash: true });
     return;
   }
+  if (/^#qa(=|&|$)/.test(location.hash || '')) {
+    showView('qa');
+    const m = await loadQaMod();
+    await m.renderQa($('qa'), m.parseQa(location.hash));
+    return;
+  }
   showView('home');
+  if (document.title !== baseTitle) document.title = baseTitle;
   const anchor = (location.hash || '').replace(/^#/, '');
   const el = anchor && !anchor.includes('=') ? document.getElementById(anchor) : null;
   if (el) el.scrollIntoView({ behavior: opts.initial ? 'auto' : 'smooth' });
@@ -289,7 +297,7 @@ const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const getLang = () => { try { return localStorage.getItem(CFG.langKey || 'cf2-lang') === 'en' ? 'en' : 'fi'; } catch (_) { return 'fi'; } };
 const setLang = (l) => { try { localStorage.setItem(CFG.langKey || 'cf2-lang', l); } catch (_) {} };
 const langDoc = (doc) => (getLang() === 'en' && CFG.docs && CFG.docs[doc + '-en'] ? doc + '-en' : doc);
-const docHref = (doc, dest) => '#doc=' + langDoc(doc) + (dest ? '&dest=' + encodeURIComponent(dest) : '');
+const docHref = (doc, dest, label) => '#doc=' + langDoc(doc) + (label ? '&label=' + encodeURIComponent(label) : dest ? '&dest=' + encodeURIComponent(dest) : '');
 function langSwitch(onChange) {
   const mk = (l, label, title) => {
     const flag = h('span', { class: 'flag' }); flag.innerHTML = (CFG.flags && CFG.flags[l]) || '';
@@ -316,6 +324,7 @@ function renderHome(c) {
     h('nav', { class: 'nav' },
       h('a', { href: '#lue' }, 'Lue'), h('a', { href: '#osat' }, 'Osat'),
       h('a', { href: '#niteet', class: 'hide-sm' }, 'Kaksi nidettä'),
+      h('a', { href: '#qa', id: 'navQa', hidden: true }, getLang() === 'en' ? 'Q&A' : 'Kysymykset'),
       c.comparison ? h('a', { href: '#vertailu', class: 'hide-sm' }, c.comparison.nav || 'Vertailu') : null,
       h('a', { href: '#tekijat', class: 'hide-sm' }, 'Tekijä'),
       c.volume1 ? h('a', { href: c.volume1.url, target: '_blank', rel: 'noopener' }, 'Nide 1 ↗') : null),
@@ -390,7 +399,19 @@ function renderHome(c) {
     h('nav', { class: 'footlinks' }, (c.links || []).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.label + ' ↗'))),
     h('span', { class: 'muted' }, 'Versio ' + (c.build || CFG.buildVersion)));
 
-  home.append(header, hero, docs, parts, cont, renderComparison(c.comparison, S), authors, footer);
+  const qaSec = h('section', { class: 'section', id: 'kysymykset', hidden: true });
+  home.append(header, hero, docs, qaSec, parts, cont, renderComparison(c.comparison, S), authors, footer);
+  // Q&A topics (enc/qa.json.enc, optional): shown only when something has been published.
+  loadQaMod().then(async (m) => {
+    const d = await m.loadQa();
+    if (!d.topics.length) return;
+    const en = getLang() === 'en' ? 1 : 0;
+    qaSec.append(h('h2', {}, en ? 'Questions and answers' : 'Kysymyksiä ja vastauksia'),
+      h('p', { class: 'muted' }, en ? 'Readers’ questions about the book, each answered with a picture and a short text.' : 'Lukijoiden kysymyksiä kirjasta. Jokaiseen vastataan kuvalla ja lyhyellä tekstillä.'),
+      h('div', { class: 'cards qa-topics' }, d.topics.map((tp) => m.topicCard(tp, en))));
+    qaSec.hidden = false;
+    const nl = $('navQa'); if (nl) nl.hidden = false;
+  }).catch((e) => console.warn('qa', e));
   // Comments on the home page itself (same pipeline as the PDF comments).
   import('./homecomments.js' + V).then((m) => m.initHomeComments(CFG, flash)).catch((e) => console.warn('homecomments', e));
   import('./homeactivity.js' + V).then((m) => m.initHomeActivity(CFG, track)).catch((e) => console.warn('homeactivity', e));
@@ -456,6 +477,30 @@ function toggleTheme() {
   const next = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   try { localStorage.setItem('cf2:theme', next); } catch (_) {}
+}
+
+/* ---------------- questions and answers (qa.js) ---------------- */
+const baseTitle = document.title;
+let qaMod = null;
+function loadQaMod() {
+  if (qaMod) return qaMod;
+  qaMod = import('./qa.js' + V).then((m) => {
+    m.initQa({
+      h, langSwitch, getLang, setLang, docHref, flash, track,
+      title: () => (content && content.title) || 'Calculus Fennicus II',
+      volume1Url: () => (content && content.volume1 && content.volume1.url) || '',
+      themeButton: () => h('button', { class: 'iconbtn', type: 'button', title: 'Vaihda teema', 'aria-label': 'Vaihda teema', onclick: toggleTheme }, '◐'),
+      loadQaData: async () => {
+        const key = 'qa.json.enc';
+        if (jsonCache.has(key)) return jsonCache.get(key);
+        const j = JSON.parse(new TextDecoder().decode(await decryptBytes(await fetchEnc(key, null, true))));
+        jsonCache.set(key, j);
+        return j;
+      },
+    });
+    return m;
+  });
+  return qaMod;
 }
 
 /* ---------------- reader chrome hooks ---------------- */

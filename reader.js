@@ -504,7 +504,8 @@ function hashFor(doc, t) {
   return p.toString();
 }
 function writeHash() {
-  if (!state.doc) return;
+  // Only while the reader is on screen: a hidden reader (home or Q&A view) must not rewrite the URL.
+  if (!state.doc || document.body.dataset.view !== 'reader') return;
   const t = state.target || { page: pageLabel(state.cur) };
   const h = '#' + hashFor(state.doc, t);
   if (location.hash !== h) history.replaceState(null, '', h);
