@@ -234,6 +234,8 @@ a.card:hover{transform:translateY(-2px)}
 .qa .crumbs a{text-decoration:none}
 .qa-text{max-width:760px; font:400 18px/1.65 var(--serif)}
 .qa-text p{margin:0 0 14px}
+.qa-xref{color:inherit; text-decoration:underline; text-decoration-style:dotted; text-decoration-color:var(--accent,currentColor); text-underline-offset:3px; white-space:nowrap}
+.qa-xref:hover{text-decoration-style:solid}
 .qa .small{font-size:13px}
 .cards.qa-topics{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .card.qa-topic{display:flex; flex-direction:column; gap:6px}

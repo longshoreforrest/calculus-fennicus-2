@@ -60,9 +60,9 @@ window.CF2_CONFIG = {
   docVersions: {},
 };
 
-/* publish2.mjs 20261229-0946 */
+/* publish2.mjs 20261229-0952 */
 Object.assign(window.CF2_CONFIG, {
-  "buildVersion": "20261229-0946",
+  "buildVersion": "20261229-0952",
   "docVersions": {
     "kirja": "d7e283671b2e",
     "ratkaisut": "c190f9b2280d",

@@ -147,12 +147,30 @@ function topBar(el, rerender) {
       A.h('a', { href: qaHref() }, t('heading'))),
     A.langSwitch(rerender), A.themeButton());
 }
-function paras(arr) { return arr.map((p) => A.h('p', {}, p)); }
+/* Book references: volume 2 opens in this site's reader, volume 1 on its own site. */
+const vol1Href = (dest) => A.volume1Url() ? A.volume1Url().replace(/\/?$/, '/') + 'viewer.html#doc=' + (L() ? 'en' : 'fi') + '&dest=' + encodeURIComponent(dest) : null;
+const REF_RE = /\b((?:[IVX]+|A)\.\d+(?:\.\d+)?)\b|(?<=\b(?:Part|Parts|part|parts|Osa|osa|Osassa|osassa|osan|osaan|osasta|osissa|osat|Osat)\s)([IVX]+)\b/g;
+let links = {};
+function refAnchor(text, x) {
+  if (x.nide === 1) { const u = vol1Href(x.dest); return u ? A.h('a', { class: 'qa-xref', href: u, target: '_blank', rel: 'noopener', title: t('vol1') }, text) : text; }
+  return A.h('a', { class: 'qa-xref', href: A.docHref('kirja', null, x.label) }, text);
+}
+function linkify(txt) {
+  const out = []; let i = 0;
+  for (const m of String(txt).matchAll(REF_RE)) {
+    const x = links[m[1] || m[2]];
+    if (!x) continue;
+    out.push(txt.slice(i, m.index), refAnchor(m[0], x)); i = m.index + m[0].length;
+  }
+  out.push(txt.slice(i));
+  return out;
+}
+function paras(arr) { return arr.map((p) => A.h('p', {}, linkify(p))); }
 function refLink(r) {
   const lang = L();
   if (r.nide === 1) {
     return A.h('li', {}, A.h('span', { class: 'ref' }, t('vol1') + ' · ' + r.ref), ' ',
-      A.volume1Url() ? A.h('a', { href: A.volume1Url(), target: '_blank', rel: 'noopener' }, r[lang ? 'en' : 'fi'] + ' ↗') : r[lang ? 'en' : 'fi']);
+      A.volume1Url() ? A.h('a', { href: (r.dest && vol1Href(r.dest)) || A.volume1Url(), target: '_blank', rel: 'noopener' }, r[lang ? 'en' : 'fi'] + ' ↗') : r[lang ? 'en' : 'fi']);
   }
   const num = r.ex ? r.ex + ', ' + t('ex').toLowerCase() + ' ' + r.ref : r.ref;
   return A.h('li', {}, A.h('span', { class: 'ref' }, num), ' ',
@@ -207,7 +225,7 @@ function viewAnswer(el, tp, qi, rerender) {
       ' · ', (qi + 1) + ' / ' + tp.questions.length),
     A.h('h1', {}, q.q[lang]),
     q.figs.map((i) => figure(tp, i, (j) => lightbox(tp, j, qi))),
-    q.note ? A.h('aside', { class: 'qa-note', role: 'note' }, A.h('b', {}, t('note') + ': '), q.note[lang]) : null,
+    q.note ? A.h('aside', { class: 'qa-note', role: 'note' }, A.h('b', {}, t('note') + ': '), linkify(q.note[lang])) : null,
     A.h('div', { class: 'qa-text' }, paras(q.a[lang])),
     q.refs.length ? A.h('div', { class: 'qa-refs' }, A.h('h2', {}, t('inBook')), A.h('ul', {}, q.refs.map(refLink))) : null,
     A.h('div', { class: 'qa-actions' }, copyBtn, A.h('a', { class: 'btn', href: qaHref(tp.id) }, t('back'))),
@@ -228,6 +246,7 @@ export async function renderQa(el, route) {
   document.title = t('heading') + ' — ' + A.title();
   const tp = route.topic ? data.topics.find((x) => x.id === route.topic) : null;
   keyNav = null;
+  links = (tp && tp.links) || {};
   if (!route.topic) viewIndex(el, rerender);
   else if (!tp) { viewIndex(el, rerender); el.querySelector('.qa').prepend(A.h('p', { class: 'qa-note' }, t('missing'))); }
   else if (!route.q) viewTopic(el, tp, rerender);
