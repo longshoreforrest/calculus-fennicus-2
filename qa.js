@@ -21,6 +21,7 @@ const T = {
   inBook: ['Kirjassa', 'In the book'],
   vol1: ['Nide 1', 'Volume 1'],
   prev: ['Edellinen', 'Previous'], next: ['Seuraava', 'Next'],
+  keys: ['Vinkki: nuolinäppäimet ← → vaihtavat kysymystä. Kuvaa klikkaamalla saat kalvot suurina ja voit selata niitä nuolilla.', 'Tip: the arrow keys ← → change the question. Click a figure to see the slides large and browse them with the arrows.'],
   copy: ['Kopioi linkki', 'Copy link'], copied: ['Linkki kopioitu', 'Link copied'],
   back: ['Takaisin kysymyksiin', 'Back to the questions'],
   home: ['Kirjan etusivu', 'Book home'],
@@ -47,7 +48,9 @@ export function parseQa(hash) {
   if (!h.has('qa')) return null;
   return { topic: h.get('qa') || '', q: h.get('q') || '', lang: h.get('lang') };
 }
-export const qaHref = (topic, q) => '#qa' + (topic ? '=' + encodeURIComponent(topic) : '') + (q ? '&q=' + encodeURIComponent(q) : '');
+/* Every Q&A link carries the current language, so the address bar is always a shareable link. */
+export const qaHref = (topic, q) => '#qa' + (topic ? '=' + encodeURIComponent(topic) : '') + (q ? '&q=' + encodeURIComponent(q) : '')
+  + '&lang=' + (A && A.getLang ? A.getLang() : 'fi');
 
 /* ---------- figures: 1920×1080 slides scaled to their frame ---------- */
 const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((es) => {
@@ -68,31 +71,72 @@ function figure(topic, i, onOpen) {
   }
   return frame;
 }
-function lightbox(topic, list, start) {
-  let k = list.indexOf(start);
+/* The whole topic as one deck: cover, then every question's figures in order. */
+function deck(tp) {
+  const d = [];
+  if (tp.cover != null) d.push({ fig: tp.cover, qi: -1 });
+  tp.questions.forEach((q, qi) => q.figs.forEach((fig) => d.push({ fig, qi })));
+  return d;
+}
+let lightboxOpen = false;
+/* Arrow keys browse the whole deck; closing lands on the question of the slide shown. */
+function lightbox(tp, startFig, fromQi) {
+  const D = deck(tp);
+  let k = Math.max(0, D.findIndex((x) => x.fig === startFig && (x.qi === fromQi || fromQi == null)));
   const box = A.h('div', { class: 'qa-lightbox', role: 'dialog', 'aria-modal': 'true' });
-  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  const close = () => {
+    box.remove(); document.removeEventListener('keydown', onKey, true); lightboxOpen = false;
+    const qi = D[k].qi;
+    if (qi !== fromQi) location.hash = qi < 0 ? qaHref(tp.id) : qaHref(tp.id, tp.questions[qi].id);
+  };
+  const go = (d) => { const n = k + d; if (n >= 0 && n < D.length) { k = n; show(); } };
   const show = () => {
     box.innerHTML = '';
-    const f = figure(topic, list[k], null);
+    const lang = L(), it = D[k];
+    const f = figure(tp, it.fig, null);
     f.classList.add('big');
-    box.append(A.h('button', { class: 'btn qa-close', type: 'button', onclick: close }, t('close')), f);
+    const cap = it.qi < 0 ? tp.title[lang] : (it.qi + 1) + '. ' + tp.questions[it.qi].q[lang];
+    box.append(
+      A.h('div', { class: 'qa-lb-bar' },
+        A.h('span', { class: 'qa-lb-cap' }, cap),
+        A.h('span', { class: 'qa-lb-n' }, (k + 1) + ' / ' + D.length),
+        A.h('button', { class: 'btn qa-close', type: 'button', onclick: close }, t('close'))),
+      f,
+      A.h('div', { class: 'qa-lb-nav' },
+        A.h('button', { class: 'btn', type: 'button', disabled: k === 0 ? '' : null, onclick: () => go(-1), 'aria-label': t('prev') }, '← ' + t('prev')),
+        A.h('button', { class: 'btn', type: 'button', disabled: k === D.length - 1 ? '' : null, onclick: () => go(1), 'aria-label': t('next') }, t('next') + ' →')));
     fit(f);
   };
   const fit = (f) => {
-    const W = innerWidth - 24, H = innerHeight - 80, s = Math.min(W / 1920, H / 1080);
+    const W = innerWidth - 24, H = innerHeight - 140, s = Math.min(W / 1920, H / 1080);
     f.style.width = 1920 * s + 'px';
   };
   const onKey = (e) => {
-    if (e.key === 'Escape') close();
-    if (e.key === 'ArrowRight' && k < list.length - 1) { k++; show(); }
-    if (e.key === 'ArrowLeft' && k > 0) { k--; show(); }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); go(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); e.stopPropagation(); go(-1); }
   };
+  let x0 = null;
+  box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
   box.addEventListener('click', (e) => { if (e.target === box) close(); });
-  document.addEventListener('keydown', onKey);
+  document.addEventListener('keydown', onKey, true);
+  lightboxOpen = true;
   document.body.append(box);
   show();
 }
+
+/* Page-level arrows: ← / → move between questions (set by the topic and answer views). */
+let keyNav = null;
+document.addEventListener('keydown', (e) => {
+  if (!keyNav || lightboxOpen || document.body.dataset.view !== 'qa') return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const tg = e.target;
+  if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))) return;
+  const href = e.key === 'ArrowRight' ? keyNav.next : e.key === 'ArrowLeft' ? keyNav.prev : null;
+  if (href) { e.preventDefault(); location.hash = href; }
+});
 
 /* ---------- views ---------- */
 function topBar(el, rerender) {
@@ -137,12 +181,14 @@ function viewTopic(el, tp, rerender) {
   const body = A.h('section', { class: 'section qa' },
     A.h('p', { class: 'crumbs' }, A.h('a', { href: qaHref() }, t('heading')), ' / '),
     A.h('h1', {}, tp.title[lang]),
-    tp.cover != null ? figure(tp, tp.cover, (i) => lightbox(tp, [tp.cover], i)) : null,
+    tp.cover != null ? figure(tp, tp.cover, (i) => lightbox(tp, i, -1)) : null,
     A.h('div', { class: 'qa-text' }, paras(tp.intro[lang])),
     A.h('h2', {}, t('questions')),
     A.h('ol', { class: 'qa-list' }, tp.questions.map((q) => A.h('li', {}, A.h('a', { href: qaHref(tp.id, q.id) }, q.q[lang])))),
-    tp.updated ? A.h('p', { class: 'muted small' }, t('updated') + ' ' + fmtDate(tp.updated)) : null);
+    tp.updated ? A.h('p', { class: 'muted small' }, t('updated') + ' ' + fmtDate(tp.updated)) : null,
+    A.h('p', { class: 'muted small qa-keys' }, t('keys')));
   el.append(topBar(el, rerender), body);
+  keyNav = { prev: null, next: tp.questions[0] ? qaHref(tp.id, tp.questions[0].id) : null };
 }
 const fmtDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? `${+m[3]}.${+m[2]}.${m[1]}` : s; };
 
@@ -152,7 +198,7 @@ function viewAnswer(el, tp, qi, rerender) {
   const prev = tp.questions[qi - 1], next = tp.questions[qi + 1];
   const copyBtn = A.h('button', { class: 'btn', type: 'button' }, '🔗 ' + t('copy'));
   copyBtn.onclick = async () => {
-    const url = location.origin + location.pathname + qaHref(tp.id, q.id) + (lang ? '&lang=en' : '');
+    const url = location.origin + location.pathname + qaHref(tp.id, q.id);
     try { await navigator.clipboard.writeText(url); A.flash(t('copied')); } catch (_) { prompt(t('copy'), url); }
     A.track('qa_copy_link', { topic: tp.id, q: q.id });
   };
@@ -160,16 +206,18 @@ function viewAnswer(el, tp, qi, rerender) {
     A.h('p', { class: 'crumbs' }, A.h('a', { href: qaHref() }, t('heading')), ' / ', A.h('a', { href: qaHref(tp.id) }, tp.title[lang]),
       ' · ', (qi + 1) + ' / ' + tp.questions.length),
     A.h('h1', {}, q.q[lang]),
-    q.figs.map((i) => figure(tp, i, (j) => lightbox(tp, q.figs, j))),
+    q.figs.map((i) => figure(tp, i, (j) => lightbox(tp, j, qi))),
     q.note ? A.h('aside', { class: 'qa-note', role: 'note' }, A.h('b', {}, t('note') + ': '), q.note[lang]) : null,
     A.h('div', { class: 'qa-text' }, paras(q.a[lang])),
     q.refs.length ? A.h('div', { class: 'qa-refs' }, A.h('h2', {}, t('inBook')), A.h('ul', {}, q.refs.map(refLink))) : null,
     A.h('div', { class: 'qa-actions' }, copyBtn, A.h('a', { class: 'btn', href: qaHref(tp.id) }, t('back'))),
     A.h('nav', { class: 'qa-pager' },
       prev ? A.h('a', { class: 'prev', href: qaHref(tp.id, prev.id) }, A.h('small', {}, '← ' + t('prev')), A.h('span', {}, prev.q[lang])) : A.h('span', {}),
-      next ? A.h('a', { class: 'next', href: qaHref(tp.id, next.id) }, A.h('small', {}, t('next') + ' →'), A.h('span', {}, next.q[lang])) : A.h('span', {})));
+      next ? A.h('a', { class: 'next', href: qaHref(tp.id, next.id) }, A.h('small', {}, t('next') + ' →'), A.h('span', {}, next.q[lang])) : A.h('span', {})),
+    A.h('p', { class: 'muted small qa-keys' }, t('keys')));
   el.append(topBar(el, rerender), body);
   document.title = q.q[lang] + ' — ' + A.title();
+  keyNav = { prev: prev ? qaHref(tp.id, prev.id) : qaHref(tp.id), next: next ? qaHref(tp.id, next.id) : null };
 }
 
 export async function renderQa(el, route) {
@@ -179,6 +227,7 @@ export async function renderQa(el, route) {
   el.innerHTML = '';
   document.title = t('heading') + ' — ' + A.title();
   const tp = route.topic ? data.topics.find((x) => x.id === route.topic) : null;
+  keyNav = null;
   if (!route.topic) viewIndex(el, rerender);
   else if (!tp) { viewIndex(el, rerender); el.querySelector('.qa').prepend(A.h('p', { class: 'qa-note' }, t('missing'))); }
   else if (!route.q) viewTopic(el, tp, rerender);
@@ -187,6 +236,10 @@ export async function renderQa(el, route) {
     if (qi < 0) { viewTopic(el, tp, rerender); el.querySelector('.qa').prepend(A.h('p', { class: 'qa-note' }, t('missing'))); }
     else viewAnswer(el, tp, qi, rerender);
   }
+  // Canonical address: what is shown, in the language shown (no new history entry).
+  const qOk = tp && route.q && tp.questions.some((x) => x.id === route.q);
+  const canon = qaHref(tp ? tp.id : null, qOk ? route.q : null);
+  if (location.hash !== canon) history.replaceState(history.state, '', location.pathname + location.search + canon);
   window.scrollTo(0, 0);
   A.track('qa_view', { topic: route.topic || '', q: route.q || '' });
 }

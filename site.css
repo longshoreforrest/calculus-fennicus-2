@@ -277,4 +277,10 @@ a.card:hover{transform:translateY(-2px)}
 .qa-slide path.o{stroke-linecap:round}
 .qa-lightbox{position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; flex-direction:column; gap:12px}
 .qa-lightbox .qa-fig{margin:0; cursor:default; max-width:none; border:0}
-.qa-lightbox .qa-close{position:absolute; right:14px; top:12px}
+.qa-lb-bar{display:flex; align-items:center; gap:14px; width:min(100%,calc(100vw - 24px)); padding:0 12px; color:#e8e8e8; font-size:15px}
+.qa-lb-cap{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600}
+.qa-lb-n{opacity:.7; font-variant-numeric:tabular-nums}
+.qa-lb-nav{display:flex; gap:12px}
+.qa-lb-nav .btn[disabled]{opacity:.35; cursor:default}
+.qa-keys{margin-top:18px}
+@media (hover:none){.qa-keys{display:none}}
