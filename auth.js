@@ -15,6 +15,8 @@ let gisReady = false;
 const buttonHosts = new Set();
 
 export function initAuth(cfg) {
+  // Sign-in buttons and the reader's who-am-I chip follow the site language.
+  window.addEventListener('cf2:lang', () => { try { renderAllButtons(); renderWho(); } catch (_) {} });
   CFG = cfg || {};
   window.CF2Auth = {
     getIdentity, signOut, prompt: () => promptSignIn(), isReady: () => gisReady,
@@ -112,14 +114,14 @@ function drawButton(el, o) {
   el.innerHTML = '';
   if (gisReady && window.google) {
     try {
-      google.accounts.id.renderButton(el, Object.assign({ type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', locale: 'fi' }, o));
+      google.accounts.id.renderButton(el, Object.assign({ type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', locale: window.CF2L.lang() }, o));
       return;
     } catch (_) {}
   }
   const b = document.createElement('button');
   b.className = 'btn primary';
   b.type = 'button';
-  b.textContent = CFG.devBypass ? 'Kirjaudu (kehitystila)' : 'Kirjaudu Google-tilillä';
+  b.textContent = window.CF2L.t(CFG.devBypass ? 'auth.signinDev' : 'auth.signin');
   b.onclick = () => (CFG.devBypass ? window.dispatchEvent(new CustomEvent('cf2-dev-signin')) : promptSignIn());
   el.appendChild(b);
 }
@@ -135,14 +137,14 @@ function renderWho() {
     who.innerHTML = '';
     if (id.picture) { const img = document.createElement('img'); img.src = id.picture; img.alt = ''; img.referrerPolicy = 'no-referrer'; who.appendChild(img); }
     const span = document.createElement('span'); span.className = 'hide-sm'; span.textContent = id.name || id.email; who.appendChild(span);
-    const out = document.createElement('button'); out.className = 'btn'; out.textContent = 'Kirjaudu ulos'; out.title = 'Kirjaudu ulos ja lukitse sisältö';
+    const out = document.createElement('button'); out.className = 'btn'; out.textContent = window.CF2L.t('auth.out'); out.title = window.CF2L.t('auth.outTitle');
     out.onclick = () => window.dispatchEvent(new CustomEvent('cf2-signout-request'));
     who.appendChild(out);
     who.style.display = 'flex';
   } else {
     who.style.display = 'none';
     gbtn.style.display = '';
-    gbtn.title = 'Kirjautuminen vanhentui — kirjaudu uudelleen kommentoidaksesi';
+    gbtn.title = window.CF2L.t('auth.expired');
     drawButton(gbtn, { size: 'medium' });
   }
 }

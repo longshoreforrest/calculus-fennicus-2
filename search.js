@@ -100,7 +100,7 @@ export function initSearch(R) {
     ui.list.innerHTML = '';
     if (!q) { ui.count.textContent = ''; repaintAll(); return; }
     const nq = norm(q).replace(/\s+/g, ' ');
-    if (!idx.pages) ui.count.textContent = 'Indeksoidaan… ' + idx.done + '/' + R.numPages;
+    if (!idx.pages) ui.count.textContent = window.CF2L.t('s.indexing', idx.done, R.numPages);
     let pages;
     try { pages = await buildIndex(); } catch (_) { return; }
     if (st.q !== q) return; // superseded
@@ -121,7 +121,7 @@ export function initSearch(R) {
     renderList(pages);
     repaintAll();
     R.emit('search', { q: q.slice(0, 120), hits: total, page: R.currentPage(), doc: R.doc });
-    if (total) go(0, true); else ui.count.textContent = 'Ei osumia';
+    if (total) go(0, true); else ui.count.textContent = window.CF2L.t('s.none');
   }
   function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
@@ -147,7 +147,7 @@ export function initSearch(R) {
       const hit = pg.text.slice(m.start, m.end).replace(/\s+/g, ' ');
       const post = pg.text.slice(m.end, b).replace(/\s+/g, ' ');
       const li = document.createElement('div'); li.className = 'srchItem'; li.dataset.i = String(m.i);
-      const pn = document.createElement('span'); pn.className = 'pg'; pn.textContent = 's. ' + R.label(m.page);
+      const pn = document.createElement('span'); pn.className = 'pg'; pn.textContent = window.CF2L.t('s.page', R.label(m.page));
       const tx = document.createElement('span'); tx.className = 'tx';
       tx.append((a > 0 ? '…' : '') + pre);
       const mk = document.createElement('mark'); mk.textContent = hit; tx.append(mk);
@@ -160,7 +160,7 @@ export function initSearch(R) {
     ui.list.appendChild(frag);
     if (st.matches.length > max) {
       const more = document.createElement('div'); more.className = 'srchMore';
-      more.textContent = '… ja ' + (st.matches.length - max) + ' osumaa lisää (tarkenna hakua)';
+      more.textContent = window.CF2L.t('s.more', (st.matches.length - max));
       ui.list.appendChild(more);
     }
   }

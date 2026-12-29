@@ -43,6 +43,7 @@ a{color:var(--accent)}
 .gateCard{max-width:520px; width:100%; text-align:center}
 .gateCard h1{font:500 clamp(30px,6vw,44px)/1.15 var(--serif); margin:22px 0 10px; letter-spacing:-.4px}
 .gateCard h1 span{display:block; font-size:.62em; color:var(--muted); font-style:italic; margin-top:6px}
+.gateLang{display:inline-flex; margin:0 auto 18px}
 .gateCard .tag{color:var(--muted); margin:0 auto 26px; max-width:420px}
 .gateBtn{display:flex; justify-content:center; min-height:44px}
 .gateMsg{margin-top:16px; min-height:1.4em; color:var(--muted); font-size:14px}

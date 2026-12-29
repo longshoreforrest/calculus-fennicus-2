@@ -173,10 +173,10 @@ function openComposer(kind) {
   q.style.display = (kind === 'selection' && sel && sel.quote) ? '' : 'none';
   if (kind === 'selection' && sel) q.textContent = '“' + (sel.quote.length > 300 ? sel.quote.slice(0, 300) + '…' : sel.quote) + '”';
   ctx.textContent = kind === 'selection'
-    ? ('Kommentti — ' + docName() + ', s. ' + (sel ? R.label(sel.page) : '?'))
+    ? window.CF2L.t('c.onSel', docName(), (sel ? R.label(sel.page) : '?'))
     : kind === 'area'
-      ? ('Kommentti merkitystä alueesta — ' + docName() + ', s. ' + (sel ? R.label(sel.page) : '?'))
-      : ('Kommentti koko sivusta — ' + docName() + ', s. ' + R.label(sel ? sel.page : R.currentPage()));
+      ? window.CF2L.t('c.onArea', docName(), (sel ? R.label(sel.page) : '?'))
+      : window.CF2L.t('c.onPage', docName(), R.label(sel ? sel.page : R.currentPage()));
   document.getElementById('cmtText').value = '';
   audioBlob = null; updateRecUI(false);
   c.classList.add('show');
@@ -186,7 +186,7 @@ function openComposer(kind) {
   R.emit('comment_open', { kind, page: sel ? sel.page : R.currentPage(), quote_len: (kind === 'selection' && sel) ? sel.quote.length : 0 });
   setTimeout(() => document.getElementById('cmtText').focus(), 30);
 }
-function docName() { const d = CFG.docs && CFG.docs[R.doc]; return d ? d.label : (R.doc || ''); }
+function docName() { if (R.doc === 'lukukartta') return window.CF2L.t('r.kartta'); const d = CFG.docs && CFG.docs[R.doc]; return d ? d.label : (R.doc || ''); }
 function docVersion() { return (CFG.docVersions && CFG.docVersions[R.doc]) || CFG.buildVersion || 'dev'; }
 function positionComposer() {
   const c = document.getElementById('composer');
@@ -211,7 +211,7 @@ function refreshAuthState() {
   const needSignin = CFG.requireSignIn && !id;
   note.style.display = needSignin ? '' : 'none';
   send.disabled = needSignin;
-  send.textContent = id ? ('Lähetä (' + (id.name || id.email) + ')') : 'Lähetä';
+  send.textContent = id ? window.CF2L.t('c.sendAs', (id.name || id.email)) : window.CF2L.t('c.send');
 }
 
 /* ---------------- dictation (speech-to-text) ---------------- */
@@ -220,7 +220,7 @@ function startDictation() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = document.getElementById('cmtMic');
   const ind = document.getElementById('dictindicator');
-  if (!SR) { toast('Selain ei tue sanelua. Kokeile Chromea tai Safaria.', true); return; }
+  if (!SR) { toast(window.CF2L.t('c.noDictation'), true); return; }
   R.emit('voice', { mode: 'dictation', page: sel ? sel.page : R.currentPage() });
   recog = new SR();
   recog.lang = CFG.dictationLang || 'fi-FI';
@@ -248,7 +248,7 @@ function stopDictation() { if (recog && recognizing) { try { recog.stop(); } cat
 /* ---------------- audio recording (Phase 2: needs CFG.audioEndpoint) ---------------- */
 function toggleRecording() { mediaRec && mediaRec.state === 'recording' ? stopRecording(false) : startRecording(); }
 async function startRecording() {
-  if (!CFG.audioEndpoint) { toast('Äänitallennus otetaan käyttöön pian.', true); return; }
+  if (!CFG.audioEndpoint) { toast(window.CF2L.t('c.audioSoon'), true); return; }
   R.emit('voice', { mode: 'recording', page: sel ? sel.page : R.currentPage() });
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -256,7 +256,7 @@ async function startRecording() {
     mediaRec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     mediaRec.onstop = () => { audioBlob = new Blob(chunks, { type: mediaRec.mimeType || 'audio/webm' }); stream.getTracks().forEach((t) => t.stop()); updateRecUI(false); };
     mediaRec.start(); updateRecUI(true);
-  } catch (e) { toast('Mikrofonia ei saatu käyttöön.', true); }
+  } catch (e) { toast(window.CF2L.t('c.noMic'), true); }
 }
 function stopRecording(discard) {
   if (mediaRec && mediaRec.state === 'recording') { try { mediaRec.stop(); } catch (_) {} }
@@ -266,7 +266,7 @@ function updateRecUI(active) {
   const rec = document.getElementById('cmtRec');
   if (!rec) return;
   rec.classList.toggle('active', !!active);
-  rec.textContent = active ? '■ Lopeta äänitys' : (audioBlob ? '● Äänitetty ✓' : '● Äänitä');
+  rec.textContent = window.CF2L.t(active ? 'c.recStop' : (audioBlob ? 'c.recDone' : 'c.rec'));
 }
 async function uploadAudio() {
   if (!audioBlob || !CFG.audioEndpoint) return '';
@@ -287,13 +287,13 @@ async function submit() {
   if (CFG.requireSignIn && !id) { refreshAuthState(); return; }
   const message = document.getElementById('cmtText').value.trim().slice(0, MAX_MSG);
   const category = document.getElementById('cmtCat').value;
-  if (!message && !audioBlob) { toast('Kirjoita tai sanele kommentti.', true); return; }
+  if (!message && !audioBlob) { toast(window.CF2L.t('c.empty'), true); return; }
 
   const send = document.getElementById('cmtSend');
   send.disabled = true; const label = send.textContent; send.textContent = 'Lähetetään…';
   try {
     let audioUrl = '';
-    if (audioBlob) { try { audioUrl = await uploadAudio(); } catch (_) { toast('Äänen lataus epäonnistui — teksti lähetetään silti.', true); } }
+    if (audioBlob) { try { audioUrl = await uploadAudio(); } catch (_) { toast(window.CF2L.t('c.audioFail'), true); } }
 
     const extra = buildExtra(message, category, audioUrl);
     if (!CFG.collectEndpoint) {
@@ -302,7 +302,7 @@ async function submit() {
       if (sel && sel.kind === 'selection' && R.isRendered(sel.page)) paintMine(sel.page, R.hlLayer(sel.page));
       composerSent = true;
       R.emit('comment_sent', { kind: extra.kind, page: extra.page, category, len: message.length, audio: false, dev: true });
-      toast('Kehitystila: kommentti tallennettiin vain tähän selaimeen.');
+      toast(window.CF2L.t('c.dev'));
       closeComposer();
       return;
     }
@@ -321,10 +321,10 @@ async function submit() {
     if (sel && sel.kind === 'selection' && R.isRendered(sel.page)) paintMine(sel.page, R.hlLayer(sel.page));
     composerSent = true;
     R.emit('comment_sent', { kind: extra.kind, page: extra.page, category, len: message.length, audio: !!audioUrl });
-    toast('Kiitos! Kommentti tallennettu.');
+    toast(window.CF2L.t('c.thanks'));
     closeComposer();
   } catch (e) {
-    toast('Lähetys epäonnistui: ' + (e.message || e), true);
+    toast(window.CF2L.t('c.fail', (e.message || e)), true);
     send.disabled = false; send.textContent = label;
   }
 }
@@ -380,8 +380,8 @@ function paintMine(n, hl) {
       i.className = 'mine';
       i.style.left = (r.x * 100) + '%'; i.style.top = (r.y * 100) + '%';
       i.style.width = (r.w * 100) + '%'; i.style.height = (r.h * 100) + '%';
-      i.title = c.message ? c.message.slice(0, 200) : 'Oma kommenttisi';
-      i.addEventListener('click', () => toast('Oma kommenttisi: ' + (c.message || '(ääni)')));
+      i.title = c.message ? c.message.slice(0, 200) : window.CF2L.t('c.mine');
+      i.addEventListener('click', () => toast(window.CF2L.t('c.mine') + ': ' + (c.message || window.CF2L.t('c.audio'))));
       hl.appendChild(i);
     }
   }
@@ -402,10 +402,8 @@ function wireHint() {
   const touch = matchMedia('(pointer: coarse)').matches;
   const h = document.createElement('div');
   h.id = 'selHint';
-  h.innerHTML = '<span>✍️ <b>Kommentoi sanaa tai lausetta:</b> ' +
-    (touch ? 'paina tekstiä pitkään ja säädä valintaa' : 'maalaa teksti hiirellä') +
-    ' → paina <b>💬 Kommentoi</b>.' + (touch ? '' : ' <b>Kuvaa</b> voit kommentoida vetämällä hiirellä laatikon sen päälle.') + ' Koko sivua voi kommentoida yläpalkin napista.</span>' +
-    '<button type="button" aria-label="Sulje">×</button>';
+  h.innerHTML = window.CF2L.t('c.hint', window.CF2L.t(touch ? 'c.hintTouch' : 'c.hintMouse'), touch ? '' : window.CF2L.t('c.hintFig')) +
+    '<button type="button" aria-label="' + window.CF2L.t('r.closeS') + '">×</button>';
   h.querySelector('button').onclick = () => { h.remove(); try { localStorage.setItem(KEY, '1'); } catch (_) {} };
   document.body.appendChild(h);
 }

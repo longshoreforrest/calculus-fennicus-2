@@ -145,7 +145,7 @@ async function loadDoc(doc) {
       if (loadingBar && total) loadingBar.style.width = Math.round((loaded / total) * 90) + '%';
     });
   } catch (e) {
-    if (gen === state.gen) showError('Dokumentin avaus epäonnistui: ' + (e && e.message || e));
+    if (gen === state.gen) showError(window.CF2L.t('r.openFail', (e && e.message || e)));
     return false;
   }
   if (gen !== state.gen) return false;
@@ -357,7 +357,7 @@ async function addLinkLayer(rec, page, vp) {
         });
       } else {
         el.href = url; el.target = '_blank'; el.rel = 'noopener';
-        el.title = c.kind === 'volume1' ? 'Avaa niteessä 1 (uusi välilehti)' : url;
+        el.title = c.kind === 'volume1' ? window.CF2L.t('r.vol1Link') : url;
         el.className = c.kind;
         el.addEventListener('click', () => Reader.emit('link', { kind: c.kind, page: from, doc: state.doc, href: String(url).slice(0, 300) }));
       }
@@ -449,7 +449,7 @@ async function goTarget(target, opts = {}) {
   }
   if (!ok || !page) {
     Reader.emit('deeplink', { doc: state.doc, target: target.label || target.dest || target.page, found: false });
-    if (!target.q) toast('Kohdetta ei löytynyt: ' + (target.label || target.dest || target.page));
+    if (!target.q) toast(window.CF2L.t('r.notFound', (target.label || target.dest || target.page)));
     return false;
   }
   if (opts.fromHash && (target.label || target.dest)) Reader.emit('deeplink', { doc: state.doc, target: target.label || target.dest, page: pageLabel(page), found: true });
@@ -513,7 +513,7 @@ function writeHash() {
 function describeTarget(doc, t) {
   const d = (doc && CFG.docs && CFG.docs[doc] && CFG.docs[doc].label) || '';
   if (!t) return d;
-  return (d ? d + ': ' : '') + (t.label || t.dest || ('s. ' + t.page));
+  return (d ? d + ': ' : '') + (t.label || t.dest || window.CF2L.t('s.page', t.page));
 }
 
 /* ---------------- copy link to here ---------------- */
@@ -643,8 +643,8 @@ function setupNav() {
   const cl = $('copyLink');
   if (cl) cl.onclick = async () => {
     const l = linkHere();
-    try { await navigator.clipboard.writeText(l.url); toast('Linkki kopioitu: ' + describeTarget(state.doc, l.target)); }
-    catch (_) { window.prompt('Kopioi linkki:', l.url); }
+    try { await navigator.clipboard.writeText(l.url); toast(window.CF2L.t('r.copied', describeTarget(state.doc, l.target))); }
+    catch (_) { window.prompt(window.CF2L.t('r.copyPrompt'), l.url); }
     Reader.emit('copy_link', { doc: state.doc, page: l.page, target: l.target.dest || l.target.page });
   };
   updateBackBtn(); updateZoomLabel();
@@ -710,9 +710,9 @@ const baseOf = (doc) => String(doc || '').replace(/-en$/, '');
 const langOf = (doc) => (/-en$/.test(String(doc || '')) ? 'en' : 'fi');
 const hasEn = (base) => DOC_IDS.includes(base + '-en');
 const withLang = (base, lang) => (lang === 'en' && hasEn(base) ? base + '-en' : base);
-function getLang() { try { return localStorage.getItem(CFG.langKey || 'cf2-lang') === 'en' ? 'en' : 'fi'; } catch (_) { return 'fi'; } }
-function setLang(l) { try { localStorage.setItem(CFG.langKey || 'cf2-lang', l); } catch (_) {} }
-const TAB_NAMES = { fi: { kirja: ['Kirja', 'Kirja'], ratkaisut: ['Ratkaisut', 'Ratk.'] }, en: { kirja: ['Book', 'Book'], ratkaisut: ['Solutions', 'Sol.'] } };
+const getLang = () => window.CF2L.lang();
+const setLang = (l) => window.CF2L.set(l);
+const TAB_NAMES = { fi: { kirja: ['Kirja', 'Kirja'], ratkaisut: ['Ratkaisut', 'Ratk.'], lukukartta: ['Lukukartta', 'Kartta'] }, en: { kirja: ['Book', 'Book'], ratkaisut: ['Solutions', 'Sol.'], lukukartta: ['Reading map', 'Map'] } };
 function setupLangSelector() {
   const sel = $('langSel'); if (!sel) return;
   sel.querySelectorAll('button[data-lang]').forEach((b) => { const f = b.querySelector('.flag'); if (f && CFG.flags) f.innerHTML = CFG.flags[b.dataset.lang] || ''; });
@@ -728,18 +728,19 @@ function setupLangSelector() {
 }
 function updateDocSelector(doc) {
   const base = baseOf(doc);
-  // an opened document with an English edition decides the language (deep links keep working)
-  if (hasEn(base)) setLang(langOf(doc));
-  const lang = hasEn(base) ? langOf(doc) : getLang();
+  // The site language (CF2L) is the reader's choice; app.js opens the edition in that language.
+  // Only a link to a bare printed page can open the other edition, and it does not change the choice.
+  const ui = getLang();
+  const lang = hasEn(base) ? langOf(doc) : ui;
   document.querySelectorAll('#docSel button[data-doc]').forEach((b) => {
     b.classList.toggle('on', b.dataset.doc === base);
-    const n = (TAB_NAMES[lang] || {})[b.dataset.doc];
+    const n = (TAB_NAMES[ui] || {})[b.dataset.doc];
     if (n) { const l = b.querySelector('.l'), s = b.querySelector('.s'); if (l) l.textContent = n[0]; if (s) s.textContent = n[1]; }
   });
   document.querySelectorAll('#langSel button[data-lang]').forEach((b) => {
-    b.classList.toggle('on', b.dataset.lang === (hasEn(base) ? langOf(doc) : 'fi'));
-    b.disabled = b.dataset.lang === 'en' && !hasEn(base);
-    if (b.dataset.lang === 'en') b.title = hasEn(base) ? 'In English' : 'Vain suomeksi';
+    b.classList.toggle('on', b.dataset.lang === lang);
+    b.disabled = false;   // FI-only documents: EN still switches the site language
+    if (b.dataset.lang === 'en') b.title = hasEn(base) ? 'In English' : window.CF2L.t('r.fiOnly');
   });
 }
 function updateDownloadBtn() {
@@ -754,7 +755,7 @@ function updateDownloadBtn() {
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       Reader.emit('download', { doc: state.doc });
-    } catch (e) { toast('Lataus epäonnistui'); }
+    } catch (e) { toast(window.CF2L.t('r.dlFail')); }
   };
 }
 
@@ -781,7 +782,7 @@ async function buildOutline(gen) {
       const li = document.createElement('li');
       const row = document.createElement('div'); row.className = 'tocRow d' + depth;
       if (it.items && it.items.length) {
-        const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'tg'; tg.textContent = '▸'; tg.setAttribute('aria-label', 'Avaa');
+        const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'tg'; tg.textContent = '▸'; tg.setAttribute('aria-label', window.CF2L.t('r.open'));
         tg.onclick = (e) => { e.stopPropagation(); li.classList.toggle('open'); tg.textContent = li.classList.contains('open') ? '▾' : '▸'; };
         row.appendChild(tg);
         if (depth === 0 && items.length <= 3) { li.classList.add('open'); tg.textContent = '▾'; }

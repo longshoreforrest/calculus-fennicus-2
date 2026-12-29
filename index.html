@@ -12,9 +12,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" />
-<link rel="stylesheet" href="./site.css?v=20261229-0952" />
-<link rel="stylesheet" href="./reader.css?v=20261229-0952" />
-<script src="./config.js?v=20261229-0952"></script>
+<link rel="stylesheet" href="./site.css?v=20261229-1002" />
+<link rel="stylesheet" href="./reader.css?v=20261229-1002" />
+<script src="./config.js?v=20261229-1002"></script>
 <script>
   // Theme (light / dark / auto) before first paint.
   (function () { try { var t = localStorage.getItem('cf2:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {} })();
@@ -36,17 +36,18 @@
 
 <section id="gate" aria-labelledby="gateTitle">
   <div class="gateCard">
+    <div class="langsel static gateLang" role="group" aria-label="Kieli / Language"><button type="button" data-lang="fi" title="Suomeksi"><span>FI</span></button><button type="button" data-lang="en" title="In English"><span>EN</span></button></div>
     <div class="mark" aria-hidden="true">CF<sup>II</sup></div>
-    <h1 id="gateTitle">Calculus Fennicus II <span>— Oppimisen ja tekoälyn matematiikka</span></h1>
-    <p class="tag">Juhani Pitkärannan Calculus Fennicus -teoksen jatko-osa, luettavissa kutsutuille lukijoille.</p>
+    <h1 id="gateTitle">Calculus Fennicus II <span data-i18n="gate.sub">— Oppimisen ja tekoälyn matematiikka</span></h1>
+    <p class="tag" data-i18n="gate.tag">Juhani Pitkärannan Calculus Fennicus -teoksen jatko-osa, luettavissa kutsutuille lukijoille.</p>
     <div id="gateBtn" class="gateBtn"></div>
     <div id="gateMsg" class="gateMsg" role="status" aria-live="polite"></div>
     <form id="gateReq" class="gateReq" hidden>
-      <textarea id="gateReqMsg" rows="3" maxlength="600" placeholder="Viesti kirjoittajalle (vapaaehtoinen), esim. kuka olet ja miksi haluat lukea kirjaa"></textarea>
-      <button id="gateReqBtn" class="gateReqBtn" type="submit">Pyydä käyttöoikeutta</button>
+      <textarea id="gateReqMsg" rows="3" maxlength="600" data-i18n-ph="gate.reqPh" placeholder="Viesti kirjoittajalle (vapaaehtoinen), esim. kuka olet ja miksi haluat lukea kirjaa"></textarea>
+      <button id="gateReqBtn" class="gateReqBtn" type="submit" data-i18n="gate.req">Pyydä käyttöoikeutta</button>
     </form>
-    <button id="gateOut" class="linkbtn" type="button" hidden>Kirjaudu ulos ja vaihda tiliä</button>
-    <p class="gateAuthor">Tekijä <a href="https://longshoreforrest.github.io/myself/">Tapio Pitkäranta</a> · <a href="https://longshoreforrest.github.io/cv/">CV</a> · <a href="https://longshoreforrest.github.io/calculus-fennicus/">Calculus Fennicus I ↗</a></p>
+    <button id="gateOut" class="linkbtn" type="button" hidden data-i18n="gate.out">Kirjaudu ulos ja vaihda tiliä</button>
+    <p class="gateAuthor"><span data-i18n="gate.author">Tekijä</span> <a href="https://longshoreforrest.github.io/myself/">Tapio Pitkäranta</a> · <a href="https://longshoreforrest.github.io/cv/">CV</a> · <a href="https://longshoreforrest.github.io/calculus-fennicus/">Calculus Fennicus I ↗</a></p>
   </div>
 </section>
 
@@ -57,13 +58,13 @@
 
 <div id="reader" hidden>
   <div id="bar">
-    <a class="btn" id="homeBtn" href="#" title="Etusivu">⌂</a>
-    <button class="btn" id="tocBtn" title="Sisällysluettelo">☰</button>
+    <a class="btn" id="homeBtn" href="#" data-i18n-title="r.home" title="Etusivu">⌂</a>
+    <button class="btn" id="tocBtn" data-i18n-title="r.toc" title="Sisällysluettelo">☰</button>
     <div class="title" id="barTitle">Calculus Fennicus II</div>
-    <div id="docSel" role="tablist" aria-label="Dokumentti">
+    <div id="docSel" role="tablist" data-i18n-aria="r.docs" aria-label="Dokumentti">
       <button type="button" data-doc="kirja" role="tab"><span class="l">Kirja</span><span class="s">Kirja</span></button>
       <button type="button" data-doc="ratkaisut" role="tab"><span class="l">Ratkaisut</span><span class="s">Ratk.</span></button>
-      <button type="button" data-doc="lukukartta" role="tab"><span class="l">Lukukartta</span><span class="s">Kartta</span></button>
+      <button type="button" data-doc="lukukartta" role="tab"><span class="l" data-i18n="r.kartta">Lukukartta</span><span class="s" data-i18n="r.karttaS">Kartta</span></button>
     </div>
     <div id="langSel" class="langsel" role="group" aria-label="Kieli / Language">
       <button type="button" data-lang="fi" title="Suomeksi"><span class="flag"></span><span>FI</span></button>
@@ -71,92 +72,93 @@
     </div>
     <span class="spacer"></span>
     <div class="grp">
-      <button class="btn" id="prev" title="Edellinen sivu">‹</button>
-      <input id="pageInput" value="1" inputmode="text" aria-label="Sivu" title="Sivunumero kirjan omalla numeroinnilla" />
+      <button class="btn" id="prev" data-i18n-title="r.prev" title="Edellinen sivu">‹</button>
+      <input id="pageInput" value="1" inputmode="text" data-i18n-aria="r.page" aria-label="Sivu" data-i18n-title="r.pageTitle" title="Sivunumero kirjan omalla numeroinnilla" />
       <span id="pageTotal">/ …</span>
-      <button class="btn" id="next" title="Seuraava sivu">›</button>
+      <button class="btn" id="next" data-i18n-title="r.next" title="Seuraava sivu">›</button>
     </div>
     <div class="grp" id="zoomGrp">
-      <button class="btn" id="back" title="Takaisin (Alt+←) — palaa kohtaan, josta seurasit linkkiä" disabled>↩</button>
-      <button class="btn" id="zout" title="Loitonna (⌘/Ctrl −)">−</button>
-      <button class="btn zlabel" id="zfit" title="Sovita leveyteen (⌘/Ctrl 0)"><span id="zlabel">100 %</span></button>
-      <button class="btn" id="zpage" title="Sovita sivu">▯</button>
-      <button class="btn" id="zin" title="Lähennä (⌘/Ctrl +)">+</button>
+      <button class="btn" id="back" data-i18n-title="r.back" title="Takaisin (Alt+←) — palaa kohtaan, josta seurasit linkkiä" disabled>↩</button>
+      <button class="btn" id="zout" data-i18n-title="r.zout" title="Loitonna (⌘/Ctrl −)">−</button>
+      <button class="btn zlabel" id="zfit" data-i18n-title="r.zfit" title="Sovita leveyteen (⌘/Ctrl 0)"><span id="zlabel">100 %</span></button>
+      <button class="btn" id="zpage" data-i18n-title="r.zpage" title="Sovita sivu">▯</button>
+      <button class="btn" id="zin" data-i18n-title="r.zin" title="Lähennä (⌘/Ctrl +)">+</button>
     </div>
-    <button class="btn" id="srchBtn" title="Hae tekstistä (⌘/Ctrl F)">🔍</button>
-    <button class="btn" id="copyLink" title="Kopioi linkki tähän kohtaan">🔗</button>
-    <button class="btn" id="dlBtn" title="Lataa PDF" style="display:none">⬇</button>
-    <button class="btn" id="ownerBtn" title="Kaikkien lukijoiden kommentit (vain omistaja)" style="display:none">🗂 Kommentit <span id="ownerN" class="n">0</span></button>
-    <button class="btn primary" id="cmtPage" title="Kommentoi nykyistä sivua — tai maalaa ensin sana/lause, tai vedä laatikko kuvan päälle">💬 Kommentoi</button>
+    <button class="btn" id="srchBtn" data-i18n-title="r.search" title="Hae tekstistä (⌘/Ctrl F)">🔍</button>
+    <button class="btn" id="copyLink" data-i18n-title="r.copy" title="Kopioi linkki tähän kohtaan">🔗</button>
+    <button class="btn" id="dlBtn" data-i18n-title="r.dl" title="Lataa PDF" style="display:none">⬇</button>
+    <button class="btn" id="ownerBtn" data-i18n-title="r.owner" title="Kaikkien lukijoiden kommentit (vain omistaja)" style="display:none">🗂 <span data-i18n="r.comments">Kommentit</span> <span id="ownerN" class="n">0</span></button>
+    <button class="btn primary" id="cmtPage" data-i18n-title="r.cmtTitle" data-i18n="r.cmt" title="Kommentoi nykyistä sivua — tai maalaa ensin sana/lause, tai vedä laatikko kuvan päälle">💬 Kommentoi</button>
     <div id="who" style="display:none"></div>
     <div id="gbtn"></div>
   </div>
 
-  <div id="search" role="search" aria-label="Haku">
+  <div id="search" role="search" data-i18n-aria="r.srch" aria-label="Haku">
     <div class="row">
-      <input id="srchInput" type="search" placeholder="Hae dokumentista…" autocomplete="off" spellcheck="false" aria-label="Hakusana" />
+      <input id="srchInput" type="search" data-i18n-ph="r.srchPh" placeholder="Hae dokumentista…" autocomplete="off" spellcheck="false" data-i18n-aria="r.srchWord" aria-label="Hakusana" />
       <span id="srchCount" aria-live="polite"></span>
-      <button class="btn" id="srchPrev" title="Edellinen osuma (Shift+Enter)">▲</button>
-      <button class="btn" id="srchNext" title="Seuraava osuma (Enter)">▼</button>
-      <button class="btn" id="srchClose" title="Sulje (Esc)">✕</button>
+      <button class="btn" id="srchPrev" data-i18n-title="r.srchPrev" title="Edellinen osuma (Shift+Enter)">▲</button>
+      <button class="btn" id="srchNext" data-i18n-title="r.srchNext" title="Seuraava osuma (Enter)">▼</button>
+      <button class="btn" id="srchClose" data-i18n-title="r.close" title="Sulje (Esc)">✕</button>
     </div>
     <div id="srchList"></div>
   </div>
 
-  <div id="owner" role="region" aria-label="Kaikki kommentit">
+  <div id="owner" role="region" data-i18n-aria="r.allCmts" aria-label="Kaikki kommentit">
     <div class="row">
-      <strong>Kaikki kommentit</strong>
+      <strong data-i18n="r.allCmts">Kaikki kommentit</strong>
       <span id="ownerCount" class="cnt"></span>
-      <input id="ownerFilter" type="search" placeholder="Suodata: nimi, teksti, s. 19…" autocomplete="off" aria-label="Suodata kommentteja" />
-      <button class="btn" id="ownerReload" title="Päivitä">↻</button>
-      <button class="btn" id="ownerClose" title="Sulje (Esc)">✕</button>
+      <input id="ownerFilter" type="search" data-i18n-ph="r.ownerPh" placeholder="Suodata: nimi, teksti, s. 19…" autocomplete="off" data-i18n-aria="r.ownerFilter" aria-label="Suodata kommentteja" />
+      <button class="btn" id="ownerReload" data-i18n-title="r.reload" title="Päivitä">↻</button>
+      <button class="btn" id="ownerClose" data-i18n-title="r.close" title="Sulje (Esc)">✕</button>
     </div>
     <div id="ownerStatus" class="status"></div>
     <div id="ownerList"></div>
   </div>
 
   <div id="readerMain">
-    <aside id="outline" aria-label="Sisällysluettelo">
-      <div class="head">Sisällys <button class="btn" id="tocClose" type="button" title="Sulje">✕</button></div>
+    <aside id="outline" data-i18n-aria="r.toc" aria-label="Sisällysluettelo">
+      <div class="head"><span data-i18n="r.tocHead">Sisällys</span> <button class="btn" id="tocClose" type="button" data-i18n-title="r.closeS" title="Sulje">✕</button></div>
       <div id="tocList"></div>
     </aside>
     <div id="stage">
       <div id="pages"></div>
-      <div id="loading" class="hide"><div class="bar"><i></i></div><div id="loadingMsg">Avataan…</div></div>
+      <div id="loading" class="hide"><div class="bar"><i></i></div><div id="loadingMsg" data-i18n="r.opening">Avataan…</div></div>
     </div>
   </div>
 
-  <button id="fab" title="Kommentoi valittua kohtaa">💬 Kommentoi</button>
+  <button id="fab" data-i18n-title="r.fab" data-i18n="r.cmt" title="Kommentoi valittua kohtaa">💬 Kommentoi</button>
 
-  <div id="composer" role="dialog" aria-modal="false" aria-label="Kommentti">
+  <div id="composer" role="dialog" aria-modal="false" data-i18n-aria="c.dlg" aria-label="Kommentti">
     <h3 id="cmtCtx">Kommentti</h3>
     <div class="quote" id="cmtQuote" style="display:none"></div>
-    <div id="cmtSigninNote" class="signin-note" style="display:none">
+    <div id="cmtSigninNote" class="signin-note" style="display:none" data-i18n="c.expired">
       Kirjautumisesi on vanhentunut. Kirjaudu uudelleen (oikea yläkulma) jättääksesi kommentin.
     </div>
     <div class="row">
-      <select id="cmtCat" aria-label="Kommentin tyyppi">
-        <option value="general">Yleinen huomio</option>
-        <option value="typo">Kirjoitus-/kielivirhe</option>
-        <option value="content">Sisältö / matematiikka</option>
-        <option value="question">Kysymys</option>
-        <option value="suggestion">Ehdotus</option>
+      <select id="cmtCat" data-i18n-aria="c.type" aria-label="Kommentin tyyppi">
+        <option value="general" data-i18n="c.general">Yleinen huomio</option>
+        <option value="typo" data-i18n="c.typo">Kirjoitus-/kielivirhe</option>
+        <option value="content" data-i18n="c.content">Sisältö / matematiikka</option>
+        <option value="question" data-i18n="c.question">Kysymys</option>
+        <option value="suggestion" data-i18n="c.suggestion">Ehdotus</option>
       </select>
-      <button class="iconbtn" id="cmtMic" type="button" title="Sanele kommentti">🎤 Sanele</button>
-      <button class="iconbtn" id="cmtRec" type="button" title="Äänitä kommentti">● Äänitä</button>
-      <span id="dictindicator">● kuuntelee…</span>
+      <button class="iconbtn" id="cmtMic" type="button" data-i18n-title="c.micTitle" data-i18n="c.mic" title="Sanele kommentti">🎤 Sanele</button>
+      <button class="iconbtn" id="cmtRec" type="button" data-i18n-title="c.recTitle" title="Äänitä kommentti">● Äänitä</button>
+      <span id="dictindicator" data-i18n="c.listening">● kuuntelee…</span>
     </div>
-    <textarea id="cmtText" placeholder="Kirjoita tai sanele kommenttisi tähän…"></textarea>
+    <textarea id="cmtText" data-i18n-ph="c.ph" placeholder="Kirjoita tai sanele kommenttisi tähän…"></textarea>
     <div class="row end">
-      <span class="hint" style="margin-right:auto">Kommentit tulevat vain kirjoittajalle, eivät näy muille lukijoille.</span>
-      <button class="cancel" id="cmtCancel" type="button">Peruuta</button>
-      <button class="send" id="cmtSend" type="button">Lähetä</button>
+      <span class="hint" style="margin-right:auto" data-i18n="c.private">Kommentit tulevat vain kirjoittajalle, eivät näy muille lukijoille.</span>
+      <button class="cancel" id="cmtCancel" type="button" data-i18n="c.cancel">Peruuta</button>
+      <button class="send" id="cmtSend" type="button" data-i18n="c.send">Lähetä</button>
     </div>
   </div>
 </div>
 
 <div id="toast">&nbsp;</div>
 
-<script type="module" src="./app.js?v=20261229-0952"></script>
+<script src="./i18n.js"></script>
+<script type="module" src="./app.js?v=20261229-1002"></script>
 </body>
 </html>

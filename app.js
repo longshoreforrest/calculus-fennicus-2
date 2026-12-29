@@ -137,7 +137,7 @@ let pendingReq = null;
 async function sendAccessRequest(ev) {
   ev.preventDefault();
   if (!pendingReq) return;
-  const btn = $('gateReqBtn'); btn.disabled = true; btn.textContent = 'Lähetetään…';
+  const btn = $('gateReqBtn'); btn.disabled = true; btn.textContent = tr('gate.sending');
   try {
     const r = await fetch(CFG.gateEndpoint.replace(/\/key$/, '/request'), {
       method: 'POST', mode: 'cors', credentials: 'omit',
@@ -146,18 +146,18 @@ async function sendAccessRequest(ev) {
     });
     if (!r.ok) throw new Error(String(r.status));
     $('gateReq').hidden = true;
-    gateMsg('Pyyntö lähetetty kirjoittajalle (' + pendingReq.email + '). Saat tiedon, kun käyttöoikeus on lisätty — kirjaudu silloin uudelleen.');
+    gateMsg(tr('gate.reqSent', pendingReq.email));
     track('access_request', { email: pendingReq.email });
   } catch (e) {
-    btn.disabled = false; btn.textContent = 'Yritä uudelleen';
-    gateMsg('Pyynnön lähetys epäonnistui. Yritä hetken kuluttua uudelleen.', 'err');
+    btn.disabled = false; btn.textContent = tr('gate.retry');
+    gateMsg(tr('gate.reqFail'), 'err');
   }
 }
 
 async function requestKey(id) {
   if (unlocking || cryptoKey) return;
   unlocking = true;
-  gateMsg('Tarkistetaan käyttöoikeutta…');
+  gateMsg(tr('gate.checking'));
   $('gateOut').hidden = true;
   if ($('gateReq')) $('gateReq').hidden = true;
   let r, j = {};
@@ -170,7 +170,7 @@ async function requestKey(id) {
     try { j = await r.json(); } catch (_) {}
   } catch (e) {
     unlocking = false;
-    gateMsg('Avainpalveluun ei saatu yhteyttä. Yritä hetken kuluttua uudelleen.', 'err');
+    gateMsg(tr('gate.net'), 'err');
     track('signin_error', { reason: 'network', email: id.email });
     return;
   }
@@ -181,27 +181,27 @@ async function requestKey(id) {
       track('signin_ok', { email: j.email || id.email, owner: !!j.owner, dev: !!CFG.devBypass });
       gateMsg('');
     } else {
-      gateMsg('Avain saatiin, mutta sisällön purku epäonnistui. Sivustoa saatetaan päivittää — yritä hetken kuluttua.', 'err');
+      gateMsg(tr('gate.decrypt'), 'err');
       track('signin_error', { reason: 'decrypt', email: j.email || id.email });
     }
     return;
   }
   if (r.status === 403) {
     const email = j.email || id.email || '';
-    gateMsg('Ei käyttöoikeutta (' + email + ').', 'err');
+    gateMsg(tr('gate.denied', email), 'err');
     $('gateOut').hidden = false;
     pendingReq = { idToken: id.idToken, email };
-    if ($('gateReq')) { $('gateReq').hidden = false; $('gateReqBtn').disabled = false; $('gateReqBtn').textContent = 'Pyydä käyttöoikeutta'; }
+    if ($('gateReq')) { $('gateReq').hidden = false; $('gateReqBtn').disabled = false; $('gateReqBtn').textContent = tr('gate.req'); }
     track('signin_denied', { email, error: j.error || 'not_allowed' });
     return;
   }
   if (r.status === 401) {
-    gateMsg('Kirjautuminen ei kelvannut. Kirjaudu uudelleen.', 'err');
+    gateMsg(tr('gate.badToken'), 'err');
     track('signin_error', { reason: 'bad_token', email: id.email });
     window.CF2Auth && window.CF2Auth.signOut();
     return;
   }
-  gateMsg('Avainpalvelu vastasi virheellä (' + r.status + ').', 'err');
+  gateMsg(tr('gate.http', r.status), 'err');
   track('signin_error', { reason: 'http_' + r.status, email: id.email });
 }
 
@@ -227,7 +227,7 @@ if (!CFG.allowDownload) {
     const k = (e.key || '').toLowerCase();
     if ((e.metaKey || e.ctrlKey) && (k === 's' || k === 'p')) {
       e.preventDefault(); e.stopPropagation();
-      flash('Tallennus ja tulostus eivät ole käytössä.');
+      flash(tr('noSave'));
       track('blocked', { action: k === 's' ? 'save' : 'print' });
     }
   }, true);
@@ -262,8 +262,18 @@ async function route(opts = {}) {
   if (h.get('doc')) {
     showView('reader');
     const { rm, R } = await loadReader();
-    const doc = rm.parseDoc(location.hash) || CFG.defaultDoc || 'kirja';
-    await R.open(doc, rm.parseTarget(location.hash), { fromHash: true });
+    let doc = rm.parseDoc(location.hash) || CFG.defaultDoc || 'kirja';
+    const tgt = rm.parseTarget(location.hash);
+    // The site language holds: a link to the other language's edition opens the reader's own
+    // edition instead (labels and anchors are shared). A bare printed page number is not, so
+    // such a link opens as given.
+    const base = doc.replace(/-en$/, ''), want = langDoc(base);
+    if (want !== doc && !(tgt && tgt.page && !tgt.label && !tgt.dest)) {
+      doc = want;
+      const hp = new URLSearchParams((location.hash || '').replace(/^#/, '')); hp.set('doc', doc);
+      history.replaceState(history.state, '', location.pathname + location.search + '#' + hp.toString());
+    }
+    await R.open(doc, tgt, { fromHash: true });
     return;
   }
   if (/^#qa(=|&|$)/.test(location.hash || '')) {
@@ -273,13 +283,25 @@ async function route(opts = {}) {
     return;
   }
   showView('home');
-  if (document.title !== baseTitle) document.title = baseTitle;
+  if ($('home').dataset.lang !== getLang()) renderHome(content);   // language changed elsewhere
+  { const lc = localized(content); document.title = lc.title + ' — ' + lc.subtitle; }
   const anchor = (location.hash || '').replace(/^#/, '');
   const el = anchor && !anchor.includes('=') ? document.getElementById(anchor) : null;
   if (el) el.scrollIntoView({ behavior: opts.initial ? 'auto' : 'smooth' });
   else if (!opts.initial) window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => route());
+// Language switched anywhere: re-render the view in front (the reader handles its own documents).
+window.addEventListener('cf2:lang', (e) => {
+  if (!cryptoKey) return;
+  const v = document.body.dataset.view;
+  if (v === 'home') { const y = window.scrollY; renderHome(content); const lc = localized(content); document.title = lc.title + ' — ' + lc.subtitle; window.scrollTo(0, y); return; }
+  if (v === 'qa') {
+    const hsh = /([#&])lang=\w+/.test(location.hash) ? location.hash.replace(/([#&])lang=\w+/, '$1lang=' + e.detail) : location.hash + '&lang=' + e.detail;
+    history.replaceState(history.state, '', location.pathname + location.search + hsh);
+    route();
+  }
+});
 
 /* ---------------- homepage ---------------- */
 function h(tag, attrs, ...kids) {
@@ -294,41 +316,63 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-const getLang = () => { try { return localStorage.getItem(CFG.langKey || 'cf2-lang') === 'en' ? 'en' : 'fi'; } catch (_) { return 'fi'; } };
-const setLang = (l) => { try { localStorage.setItem(CFG.langKey || 'cf2-lang', l); } catch (_) {} };
+// One language for the whole site: i18n.js (window.CF2L) holds the reader's choice.
+const getLang = () => window.CF2L.lang();
+const setLang = (l) => window.CF2L.set(l);
+const tr = (...a) => window.CF2L.t(...a);
+/* content.json carries the Finnish texts plus an English overlay (content.en, from
+ * content.src.en.json) and English part titles (part.en). Objects merge by key, arrays by index. */
+function overlay(a, b) {
+  if (b === undefined || b === null) return a;
+  if (Array.isArray(a) && Array.isArray(b)) return a.map((x, i) => overlay(x, b[i])).concat(b.slice(a.length));
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) {
+    const o = Object.assign({}, a);
+    for (const k of Object.keys(b)) o[k] = overlay(a[k], b[k]);
+    return o;
+  }
+  return b;
+}
+function localized(c) {
+  if (!c || getLang() !== 'en') return c;
+  const o = overlay(c, c.en || {});
+  o.parts = (c.parts || []).map((p) => overlay(p, p.en || {}));
+  return o;
+}
 const langDoc = (doc) => (getLang() === 'en' && CFG.docs && CFG.docs[doc + '-en'] ? doc + '-en' : doc);
 const docHref = (doc, dest, label) => '#doc=' + langDoc(doc) + (label ? '&label=' + encodeURIComponent(label) : dest ? '&dest=' + encodeURIComponent(dest) : '');
 function langSwitch(onChange) {
   const mk = (l, label, title) => {
     const flag = h('span', { class: 'flag' }); flag.innerHTML = (CFG.flags && CFG.flags[l]) || '';
     return h('button', { type: 'button', class: getLang() === l ? 'on' : '', title, 'aria-pressed': getLang() === l ? 'true' : 'false',
-      onclick: () => { if (getLang() !== l) { setLang(l); onChange(); } } }, flag, h('span', {}, label));
+      onclick: () => setLang(l) }, flag, h('span', {}, label));   // 'cf2:lang' re-renders the current view
   };
   return h('div', { class: 'langsel', role: 'group', 'aria-label': 'Kieli / Language' }, mk('fi', 'FI', 'Suomeksi'), mk('en', 'EN', 'In English'));
 }
 
-function renderHome(c) {
+function renderHome(c0) {
+  const c = localized(c0);
   const home = $('home');
+  home.dataset.lang = getLang();
   home.innerHTML = '';
   const id = window.CF2Auth && window.CF2Auth.getIdentity();
   const S = c.stats || {};
 
-  const themeBtn = h('button', { class: 'iconbtn', type: 'button', title: 'Vaihda teema', 'aria-label': 'Vaihda teema', onclick: toggleTheme }, '◐');
+  const themeBtn = h('button', { class: 'iconbtn', type: 'button', title: tr('theme'), 'aria-label': tr('theme'), onclick: toggleTheme }, '◐');
   const userChip = h('div', { class: 'user' },
     id && id.picture ? h('img', { src: id.picture, alt: '', referrerpolicy: 'no-referrer' }) : null,
     h('span', { class: 'hide-sm' }, id ? (id.name || id.email) : ''),
-    h('button', { class: 'linkbtn', type: 'button', onclick: () => signOutAll() }, 'Kirjaudu ulos'));
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => signOutAll() }, tr('auth.out')));
 
   const header = h('header', { class: 'top' },
     h('a', { class: 'brand', href: '#' }, h('span', { class: 'mark sm' }, 'CF', h('sup', {}, 'II')), h('span', { class: 'hide-sm' }, c.title)),
     h('nav', { class: 'nav' },
-      h('a', { href: '#lue' }, 'Lue'), h('a', { href: '#osat' }, 'Osat'),
-      h('a', { href: '#niteet', class: 'hide-sm' }, 'Kaksi nidettä'),
-      h('a', { href: '#qa', id: 'navQa', hidden: true }, getLang() === 'en' ? 'Q&A' : 'Kysymykset'),
-      c.comparison ? h('a', { href: '#vertailu', class: 'hide-sm' }, c.comparison.nav || 'Vertailu') : null,
-      h('a', { href: '#tekijat', class: 'hide-sm' }, 'Tekijä'),
-      c.volume1 ? h('a', { href: c.volume1.url, target: '_blank', rel: 'noopener' }, 'Nide 1 ↗') : null),
-    langSwitch(() => renderHome(c)), themeBtn, userChip);
+      h('a', { href: '#lue' }, tr('nav.read')), h('a', { href: '#osat' }, tr('nav.parts')),
+      h('a', { href: '#niteet', class: 'hide-sm' }, tr('nav.vols')),
+      h('a', { href: '#qa', id: 'navQa', hidden: true }, tr('nav.qa')),
+      c.comparison ? h('a', { href: '#vertailu', class: 'hide-sm' }, c.comparison.nav || tr('nav.cmp')) : null,
+      h('a', { href: '#tekijat', class: 'hide-sm' }, tr('nav.author')),
+      c.volume1 ? h('a', { href: c.volume1.url, target: '_blank', rel: 'noopener' }, tr('nav.vol1')) : null),
+    langSwitch(), themeBtn, userChip);
 
   const U = c.ui || {};
   const SL = U.statLabels || {};
@@ -340,8 +384,8 @@ function renderHome(c) {
     h('p', { class: 'lead', 'data-key': 'lead' }, c.lead),
     h('p', { class: 'mission', 'data-key': 'mission' }, c.mission),
     h('div', { class: 'cta' },
-      h('a', { class: 'btn primary lg', href: docHref('kirja') }, getLang() === 'en' ? 'Read the book' : 'Lue kirja'),
-      h('a', { class: 'btn lg', href: '#osat' }, 'Selaa osia')),
+      h('a', { class: 'btn primary lg', href: docHref('kirja') }, tr('home.read')),
+      h('a', { class: 'btn lg', href: '#osat' }, tr('home.browse'))),
     h('dl', { class: 'stats' }, stats.map(([n, l]) => h('div', { class: 'stat' }, h('dt', {}, fmt(n)), h('dd', {}, l)))));
 
   const docOrder = ['lukukartta', 'kirja', 'ratkaisut'];
@@ -356,8 +400,8 @@ function renderHome(c) {
         h('h3', {}, D.title),
         h('p', { class: 'name' }, D.name),
         h('p', {}, D.desc),
-        h('p', { class: 'meta' }, D.pages ? fmt(D.pages) + ' s.' : '', CFG.allowDownload ? ' · PDF ladattavissa' : ''),
-        h('span', { class: 'go' }, 'Avaa lukijassa →'));
+        h('p', { class: 'meta' }, D.pages ? tr('home.pp', fmt(D.pages)) : '', CFG.allowDownload ? tr('home.pdf') : ''),
+        h('span', { class: 'go' }, tr('home.open')));
     })));
 
   const parts = h('section', { class: 'section', id: 'osat' },
@@ -366,15 +410,15 @@ function renderHome(c) {
     h('div', { class: 'cards parts' }, (c.parts || []).map((p) => h('article', { class: 'card part', 'data-key': 'parts.' + p.id, 'data-label': p.kicker },
       h('a', { class: 'cover', href: docHref('kirja', p.dest), 'aria-label': p.kicker + ': ' + p.title },
         h('span', { class: 'num' }, p.id),
-        h('span', { class: 'kick' }, p.kicker + (p.page ? ' · s. ' + p.page + (p.endPage ? '–' + p.endPage : '') : '')),
+        h('span', { class: 'kick' }, p.kicker + (p.page ? ' · ' + tr('home.pageAbbr') + ' ' + p.page + (p.endPage ? '–' + p.endPage : '') : '')),
         h('h3', {}, p.title)),
       h('p', {}, p.summary),
       p.luvut && p.luvut.length ? h('details', {},
-        h('summary', {}, p.luvut.length + ' lukua' + (p.exercises ? ' · ' + p.exercises + ' tehtävää' : '')),
+        h('summary', {}, tr('home.chapters', p.luvut.length) + (p.exercises ? tr('home.exercises', p.exercises) : '')),
         h('ol', { class: 'luvut' }, p.luvut.map((l) => h('li', {}, h('a', { href: docHref('kirja', l.dest) }, h('span', { class: 'ref' }, l.ref), ' ', l.title))))) : null,
       h('div', { class: 'links' },
-        h('a', { href: docHref('kirja', p.dest) }, 'Avaa osa →'),
-        p.ratkDest ? h('a', { href: docHref('ratkaisut', p.ratkDest) }, 'Ratkaisut →') : null)))));
+        h('a', { href: docHref('kirja', p.dest) }, tr('home.openPart')),
+        p.ratkDest ? h('a', { href: docHref('ratkaisut', p.ratkDest) }, tr('home.solutions')) : null)))));
 
   const cont = h('section', { class: 'section split', id: 'niteet' },
     h('div', {},
@@ -391,13 +435,13 @@ function renderHome(c) {
     h('p', { 'data-key': 'authorsText' }, c.authorsText),
     c.volume1Author ? h('p', { class: 'muted' }, c.volume1Author.text + ' ', h('a', { href: c.volume1Author.url, target: '_blank', rel: 'noopener' }, c.volume1Author.name + ' ↗')) : null,
     h('h3', {}, U.licenseHeading || ''),
-    h('p', { 'data-key': 'license' }, c.license, ' ', c.licenseUrl ? h('a', { href: c.licenseUrl, target: '_blank', rel: 'noopener' }, (c.licenseLabel || 'Lisenssi') + ' ↗') : null),
+    h('p', { 'data-key': 'license' }, c.license, ' ', c.licenseUrl ? h('a', { href: c.licenseUrl, target: '_blank', rel: 'noopener' }, (c.licenseLabel || tr('home.license')) + ' ↗') : null),
     c.thanks ? h('p', { class: 'muted', 'data-key': 'thanks' }, c.thanks) : null);
 
   const footer = h('footer', { class: 'foot', id: 'alatunniste', 'data-key': 'links' },
     h('span', {}, c.title + ' — ' + c.subtitle),
     h('nav', { class: 'footlinks' }, (c.links || []).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.label + ' ↗'))),
-    h('span', { class: 'muted' }, 'Versio ' + (c.build || CFG.buildVersion)));
+    h('span', { class: 'muted' }, tr('home.version') + ' ' + (c.build || CFG.buildVersion)));
 
   const qaSec = h('section', { class: 'section', id: 'kysymykset', hidden: true });
   home.append(header, hero, docs, qaSec, parts, cont, renderComparison(c.comparison, S), authors, footer);
@@ -406,8 +450,8 @@ function renderHome(c) {
     const d = await m.loadQa();
     if (!d.topics.length) return;
     const en = getLang() === 'en' ? 1 : 0;
-    qaSec.append(h('h2', {}, en ? 'Questions and answers' : 'Kysymyksiä ja vastauksia'),
-      h('p', { class: 'muted' }, en ? 'Readers’ questions about the book, each answered with a picture and a short text.' : 'Lukijoiden kysymyksiä kirjasta. Jokaiseen vastataan kuvalla ja lyhyellä tekstillä.'),
+    qaSec.append(h('h2', {}, tr('home.qaHeading')),
+      h('p', { class: 'muted' }, tr('home.qaIntro')),
       h('div', { class: 'cards qa-topics' }, d.topics.map((tp) => m.topicCard(tp, en))));
     qaSec.hidden = false;
     const nl = $('navQa'); if (nl) nl.hidden = false;
@@ -443,11 +487,11 @@ function renderComparison(X, S) {
     h('div', { class: 'cmp-bars', 'data-key': 'comparison.works', 'data-label': X.pagesHeading },
       works.map((w) => h('div', { class: 'cmp-row k-' + w.kind },
         h('span', { class: 't', title: w.t }, w.t),
-        h('span', { class: 'bar', title: w.parts ? `${fmt(w.parts[0])} s. kirja + ${fmt(w.parts[1])} s. ${L.sol || 'ratkaisut'}` : null },
+        h('span', { class: 'bar', title: w.parts ? tr('cmp.barTitle', fmt(w.parts[0]), fmt(w.parts[1]), L.sol || tr('cmp.sol')) : null },
           w.parts ? [h('i', { style: 'width:' + (w.parts[0] / max * 100).toFixed(1) + '%' }),
                      h('i', { class: 'sol', style: 'width:' + (w.parts[1] / max * 100).toFixed(1) + '%' })]
                   : h('i', { style: 'width:' + (w.n / max * 100).toFixed(1) + '%' })),
-        h('span', { class: 'v' }, (w.approx ? 'n. ' : '') + fmt(w.n))))),
+        h('span', { class: 'v' }, (w.approx ? tr('cmp.approx') : '') + fmt(w.n))))),
     h('p', { class: 'muted small', 'data-key': 'comparison.pagesNote' }, X.pagesNote || ''),
     X.matrix ? h('details', { class: 'cmp-more', 'data-key': 'comparison.matrix', 'data-label': X.matrixHeading },
       h('summary', {}, X.matrixHeading || ''),
@@ -487,9 +531,9 @@ function loadQaMod() {
   qaMod = import('./qa.js' + V).then((m) => {
     m.initQa({
       h, langSwitch, getLang, setLang, docHref, flash, track,
-      title: () => (content && content.title) || 'Calculus Fennicus II',
+      title: () => (content && localized(content).title) || 'Calculus Fennicus II',
       volume1Url: () => (content && content.volume1 && content.volume1.url) || '',
-      themeButton: () => h('button', { class: 'iconbtn', type: 'button', title: 'Vaihda teema', 'aria-label': 'Vaihda teema', onclick: toggleTheme }, '◐'),
+      themeButton: () => h('button', { class: 'iconbtn', type: 'button', title: tr('theme'), 'aria-label': tr('theme'), onclick: toggleTheme }, '◐'),
       loadQaData: async () => {
         const key = 'qa.json.enc';
         if (jsonCache.has(key)) return jsonCache.get(key);
@@ -516,7 +560,7 @@ window.addEventListener('cf2-signout-request', () => signOutAll());
   if ($('gateReq')) $('gateReq').addEventListener('submit', sendAccessRequest);
   window.addEventListener('cf2-auth-change', (e) => { if (e.detail && e.detail.signedIn && !cryptoKey) requestKey(e.detail.id); });
   window.addEventListener('cf2-dev-signin', devSignIn);
-  window.addEventListener('cf2-gis-error', () => { if (!cryptoKey) gateMsg('Google-kirjautumista ei voitu ladata. Tarkista verkkoyhteys tai selaimen eston asetukset.', 'err'); });
+  window.addEventListener('cf2-gis-error', () => { if (!cryptoKey) gateMsg(tr('gate.gis'), 'err'); });
 
   // 1) same tab, already unlocked → straight in
   let saved = null;
@@ -526,7 +570,7 @@ window.addEventListener('cf2-signout-request', () => signOutAll());
 
   // 2) gate
   window.CF2Auth.renderButton($('gateBtn'));
-  if (CFG.devBypass) { gateMsg('Kehitystila: paikallinen avainpalvelu.'); devSignIn(); return; }
+  if (CFG.devBypass) { gateMsg(tr('gate.dev')); devSignIn(); return; }
   const id = window.CF2Auth.getIdentity();
   if (id && !id.dev) requestKey(id);   // still-valid Google token from an earlier visit
 })();
